@@ -2,6 +2,7 @@ import streamlit as st
 import tempfile
 import os
 from pathlib import Path
+import shutil
 
 # Import download_youtube_video as well
 from audio_utils import download_youtube_audio, convert_uploaded_video_to_audio, download_youtube_video
@@ -14,7 +15,19 @@ st.set_page_config(page_title="ARSub - Arabic Subtitles Generator", layout="cent
 st.title("🎥 ARSub: Arabic Subtitles Generator")
 st.markdown("Generate Arabic subtitles from YouTube or local videos using Whisper + Google Translate.")
 
-st.sidebar.header("_subtitle Options_")
+# Check for FFmpeg at startup
+if not shutil.which("ffmpeg"):
+    st.error("⚠️ **FFmpeg is not found!** Please install FFmpeg and add it to your system PATH to use this app. Check the README for instructions.")
+
+st.sidebar.header("_Settings_")
+model_size = st.sidebar.selectbox(
+    "Whisper Model Size",
+    ("base", "tiny", "small", "medium", "large"),
+    index=0,
+    help="Larger models are more accurate but slower."
+)
+
+st.sidebar.header("_Subtitle Options_")
 merge_hardcoded = st.sidebar.checkbox(" Burn subtitles into video (hardcoded)")
 embed_softsubs = st.sidebar.checkbox(" Embed subtitles in MKV (soft, selectable)")
 
@@ -41,7 +54,7 @@ if st.button("Generate Subtitles"):
                         st.stop()
 
                     # 2. Transcription
-                    segments, detected_lang = transcribe_audio(str(audio_path))
+                    segments, detected_lang = transcribe_audio(str(audio_path), model_name=model_size)
                     if not segments:
                         st.error("Transcription failed. No speech detected.")
                         st.stop()
@@ -103,9 +116,9 @@ if st.button("Generate Subtitles"):
                             if bilingual_srt_path and os.path.exists(bilingual_srt_path):
                                 srt_tracks["bilingual"] = bilingual_srt_path
                             mkv_path = temp_path / "ARSub_softsubs.mkv"
-                            
+
                             embed_subtitles_into_mkv(str(original_video_path), srt_tracks, str(mkv_path))
-                            
+
                             with open(mkv_path, "rb") as f:
                                 st.download_button("⬇️ Download Embedded Subtitles (.mkv)", f, "ARSub_softsubs.mkv", "video/x-matroska")
                         except Exception as e:
